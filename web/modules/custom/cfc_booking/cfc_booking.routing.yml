@@ -30,6 +30,13 @@ cfc_booking.admin_stats:
   requirements:
     _permission: 'access content overview'
 
+cfc_booking.export:
+  path: '/admin/content/bookings/export'
+  defaults:
+    _controller: '\Drupal\cfc_booking\Controller\BookingExportController::export'
+  requirements:
+    _permission: 'access content overview'
+
 cfc_booking.quick_book:
   path: '/booking/quick/{space}/{date}/{time}/{duration}'
   defaults:

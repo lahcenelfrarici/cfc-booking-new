@@ -22,7 +22,8 @@
         "drupal/core-recommended": "^11.4",
         "drupal/stripe": "^2.0",
         "drupal/webform": "^6.3",
-        "drush/drush": "^13.7"
+        "drush/drush": "^13.7",
+        "phpoffice/phpspreadsheet": "^5.12"
     },
     "conflict": {
         "drupal/drupal": "*"

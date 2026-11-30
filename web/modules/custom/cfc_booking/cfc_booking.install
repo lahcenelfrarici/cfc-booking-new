@@ -461,3 +461,61 @@ function cfc_booking_update_11009(): void {
   $view->set('display', $data['display']);
   $view->save();
 }
+
+/**
+ * Adds field_media_name and field_company_name to the "booking" bundle —
+ * only ever filled in by an admin creating a booking manually for a guest
+ * with no CFC Media Hub account of their own (a real client's own account
+ * already carries this via field_organization, collected once at
+ * registration). See _cfc_booking_admin_datetime_alter()'s own comments for
+ * how these two fields are shown/hidden depending on the Journalist/CFC
+ * Member toggle.
+ */
+function cfc_booking_update_11010(): void {
+  _cfc_booking_create_fields([
+    'field_media_name' => [
+      'type' => 'string',
+      'label' => 'Media name',
+      'settings' => ['max_length' => 128],
+      'cardinality' => 1,
+      'required' => FALSE,
+      'description' => 'The journalist\'s media organisation — only used for guest bookings with no account of their own.',
+    ],
+    'field_company_name' => [
+      'type' => 'string',
+      'label' => 'Company name',
+      'settings' => ['max_length' => 128],
+      'cardinality' => 1,
+      'required' => FALSE,
+      'description' => 'The CFC member company — only used for guest bookings with no account of their own.',
+    ],
+  ]);
+
+  $form_display = \Drupal::service('entity_display.repository')->getFormDisplay('node', 'booking', 'default');
+  $view_display = \Drupal::service('entity_display.repository')->getViewDisplay('node', 'booking', 'default');
+  $weight = 100;
+  foreach (['field_media_name', 'field_company_name'] as $field_name) {
+    $form_display->setComponent($field_name, ['type' => 'string_textfield', 'weight' => $weight]);
+    $view_display->setComponent($field_name, ['type' => 'string', 'weight' => $weight]);
+    $weight++;
+  }
+  $form_display->save();
+  $view_display->save();
+}
+
+/**
+ * Re-applies the cfc_bookings view from config/install — adds the "Export
+ * CSV" header link, same re-apply pattern as update_11009.
+ */
+function cfc_booking_update_11011(): void {
+  $view = \Drupal::entityTypeManager()->getStorage('view')->load('cfc_bookings');
+  if (!$view) {
+    return;
+  }
+  $module_path = \Drupal::service('extension.list.module')->getPath('cfc_booking');
+  $data = \Drupal\Component\Serialization\Yaml::decode(
+    file_get_contents($module_path . '/config/install/views.view.cfc_bookings.yml')
+  );
+  $view->set('display', $data['display']);
+  $view->save();
+}

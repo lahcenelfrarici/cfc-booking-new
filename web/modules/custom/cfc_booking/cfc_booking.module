@@ -112,6 +112,14 @@ function _cfc_booking_admin_datetime_alter(array &$form, FormStateInterface $for
   $entity = $form_object instanceof EntityFormInterface ? $form_object->getEntity() : NULL;
   $is_edit = $entity instanceof NodeInterface && !$entity->isNew();
 
+  // "Title" only ever meant "who is this booking for" here — renaming it
+  // removes the ambiguity a backoffice admin otherwise has no way to
+  // resolve (the field itself is still plain Drupal core "title", just
+  // relabelled).
+  if (isset($form['title']['widget'][0]['value'])) {
+    $form['title']['widget'][0]['value']['#title'] = t('Full Name');
+  }
+
   // Editing an existing booking shows the reservation slot (type/space/
   // date/time/duration) as a locked, read-only summary instead of the
   // interactive picker — changing WHAT was booked and WHEN isn't something
@@ -153,6 +161,28 @@ function _cfc_booking_admin_datetime_alter(array &$form, FormStateInterface $for
     '#prefix' => Markup::create(_cfc_booking_admin_booker_type_markup($booker_type)),
     '#weight' => -10,
   ];
+
+  // Media name only for a Journalist booking, Company name only for a CFC
+  // Member one — wrapped so the booker-type toggle's own #ajax can swap
+  // this block too (same reasoning as the field_space cards just below:
+  // the *visible* fields need to change, not just their #access flag,
+  // since #access alone wouldn't survive an AJAX partial re-render of a
+  // different wrapper).
+  $form['cfc_guest_info_wrapper'] = [
+    '#type' => 'container',
+    '#attributes' => ['id' => 'cfc-guest-info-wrapper'],
+    '#weight' => -8,
+  ];
+  if (isset($form['field_media_name'])) {
+    $form['field_media_name']['#access'] = $booker_type === 'journalist';
+    $form['cfc_guest_info_wrapper']['field_media_name'] = $form['field_media_name'];
+    unset($form['field_media_name']);
+  }
+  if (isset($form['field_company_name'])) {
+    $form['field_company_name']['#access'] = $booker_type === 'cfc_member';
+    $form['cfc_guest_info_wrapper']['field_company_name'] = $form['field_company_name'];
+    unset($form['field_company_name']);
+  }
 
   $spaces = $booker_type
     ? array_values(\Drupal::service('cfc_booking.creator')->eligibleSpaces([$booker_type]))
@@ -312,6 +342,16 @@ function _cfc_booking_admin_readonly_slot(array &$form, NodeInterface $entity): 
     default => t('Unknown'),
   };
 
+  // No live toggle to react to in edit mode (see the docblock above) — just
+  // show whichever of the two matches this booking's own already-saved (or
+  // inferred) type, same as the read-only slot summary does.
+  if (isset($form['field_media_name'])) {
+    $form['field_media_name']['#access'] = $booker_type === 'journalist';
+  }
+  if (isset($form['field_company_name'])) {
+    $form['field_company_name']['#access'] = $booker_type === 'cfc_member';
+  }
+
   if (isset($form['field_space']['widget'][0]['target_id'])) {
     $form['field_space']['widget'][0]['target_id'] = [
       '#type' => 'hidden',
@@ -375,16 +415,21 @@ function _cfc_booking_admin_readonly_slot_markup(string $type_label, string $spa
 }
 
 /**
- * #ajax callback for the booker-type toggle: rebuilds both the space cards
- * (field_space, since eligibility changed) and the datetime wrapper (since
+ * #ajax callback for the booker-type toggle: rebuilds the space cards
+ * (field_space, since eligibility changed), the datetime wrapper (since
  * whatever space was previously picked may no longer be valid for the new
- * type) — two separate DOM targets, hence an AjaxResponse with two replace
- * commands instead of a single returned render array.
+ * type), and the Media/Company name wrapper (since which of those two is
+ * shown depends on the same toggle) — three separate DOM targets, hence an
+ * AjaxResponse with multiple replace commands instead of a single returned
+ * render array.
  */
 function _cfc_booking_admin_booker_type_ajax(array &$form, FormStateInterface $form_state): AjaxResponse {
   $response = new AjaxResponse();
   $response->addCommand(new ReplaceCommand('#cfc-admin-space-section', \Drupal::service('renderer')->renderInIsolation($form['field_space'])));
   $response->addCommand(new ReplaceCommand('#cfc-admin-datetime-wrapper', \Drupal::service('renderer')->renderInIsolation($form['cfc_admin_datetime_wrapper'])));
+  if (isset($form['cfc_guest_info_wrapper'])) {
+    $response->addCommand(new ReplaceCommand('#cfc-guest-info-wrapper', \Drupal::service('renderer')->renderInIsolation($form['cfc_guest_info_wrapper'])));
+  }
   return $response;
 }
 

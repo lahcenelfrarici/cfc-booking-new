@@ -221,6 +221,17 @@ display:
           perm: 'access content overview'
       cache:
         type: tag
+      header:
+        area_export_link:
+          id: area_export_link
+          table: views
+          field: area_text_custom
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: text_custom
+          empty: true
+          content: '<a href="/admin/content/bookings/export" class="button button--primary">Export to Excel</a>'
       empty:
         area_text_custom:
           id: area_text_custom
