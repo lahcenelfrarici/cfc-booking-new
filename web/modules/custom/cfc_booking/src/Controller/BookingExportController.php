@@ -4,19 +4,28 @@ namespace Drupal\cfc_booking\Controller;
 
 use Drupal\cfc_booking\AvailabilityChecker;
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\views\Views;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Exports the complete list of bookings as a styled .xlsx file — the
- * "Export" link on the Bookings admin view (/admin/content/bookings), so an
- * admin (or the front-desk hostess) can download the full list ahead of
- * time in a sheet that reads cleanly without any extra formatting.
+ * Exports the Bookings admin view as a styled .xlsx file — the "Export"
+ * link on /admin/content/bookings, so an admin (or the front-desk hostess)
+ * can download the list ahead of time in a sheet that reads cleanly
+ * without any extra formatting.
+ *
+ * Runs the same cfc_bookings view the page itself uses, with whatever
+ * exposed filters (status/payment status/booker type/space) are currently
+ * applied carried over from the query string — so clicking "Export" after
+ * filtering to Journalist only exports Journalist bookings, matching
+ * exactly what's on screen. Only the pager is lifted, so every matching
+ * row is included instead of just the current page.
  */
 class BookingExportController extends ControllerBase {
 
@@ -24,20 +33,20 @@ class BookingExportController extends ControllerBase {
   const ROW_TINT = 'FBF3EF';
 
   /**
-   * Streams every booking as an .xlsx download, sorted by date ascending so
-   * a printed list reads in the order reservations actually happen.
+   * Streams the filtered booking list as an .xlsx download.
    */
-  public function export(): Response {
-    $storage = $this->entityTypeManager()->getStorage('node');
-    $ids = $storage->getQuery()
-      ->condition('type', 'booking')
-      ->sort('field_booking_date', 'ASC')
-      ->accessCheck(TRUE)
-      ->execute();
+  public function export(Request $request): Response {
+    $view = Views::getView('cfc_bookings');
+    $view->setDisplay('page_1');
+    $view->setExposedInput($request->query->all());
+    $view->setItemsPerPage(0);
+    $view->preExecute();
+    $view->execute();
 
     $headers = ['Reference', 'Space', 'Date', 'Time', 'Status', 'Payment status', 'Amount', 'Currency', 'Guest names', 'Reserved by', 'Account type'];
     $rows = [];
-    foreach ($storage->loadMultiple($ids) as $booking) {
+    foreach ($view->result as $row) {
+      $booking = $row->_entity;
       $space = $booking->get('field_space')->entity;
       $owner = $booking->getOwner();
       $guest_names = implode(', ', array_filter(array_map(

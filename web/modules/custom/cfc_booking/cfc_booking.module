@@ -18,6 +18,21 @@ use Drupal\Core\Entity\EntityFormInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Markup;
 use Drupal\node\NodeInterface;
+use Drupal\views\ViewExecutable;
+
+/**
+ * Implements hook_views_pre_render().
+ *
+ * Attaches the small JS that rewrites the "Export to Excel" header link's
+ * href to carry the current page's exposed-filter query string — so the
+ * export matches whatever's currently filtered on screen instead of always
+ * dumping every booking.
+ */
+function cfc_booking_views_pre_render(ViewExecutable $view): void {
+  if ($view->id() === 'cfc_bookings' && $view->current_display === 'page_1') {
+    $view->element['#attached']['library'][] = 'cfc_booking/booking_export';
+  }
+}
 
 /**
  * Implements hook_node_presave().

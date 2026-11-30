@@ -11,3 +11,8 @@ admin_stats:
   css:
     component:
       css/admin-stats.css: {}
+
+booking_export:
+  version: VERSION
+  js:
+    js/booking-export.js: {}
