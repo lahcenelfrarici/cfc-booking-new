@@ -1,0 +1,68 @@
+<div class="min-h-screen bg-[#FCFCFB]">
+
+  <section class="bg-white border-b border-neutral-100 pt-10 md:pt-16 pb-8 md:pb-10">
+    <div class="max-w-[1440px] mx-auto px-5 md:px-12">
+      <div class="flex items-center gap-2 text-[12px] text-neutral-500 mb-6 md:mb-10">
+        <a href="{{ home_url }}" class="hover:text-neutral-900 transition-colors">Home</a>
+        <span>/</span>
+        <span class="text-neutral-900">Search</span>
+      </div>
+
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-5 h-[2px] bg-[#9F5434]"></div>
+        <div class="text-[12px] uppercase tracking-[0.18em] text-[#9F5434] font-semibold">Search &middot; CFC Media Hub</div>
+      </div>
+      <h1 class="tracking-tight text-neutral-900 leading-[1.1] md:leading-[1.05] text-[28px] md:text-[44px] font-semibold tracking-[-0.025em]">
+        {% if query %}
+          Results for &ldquo;{{ query }}&rdquo;
+        {% else %}
+          Search the site.
+        {% endif %}
+      </h1>
+    </div>
+  </section>
+
+  <div class="max-w-[1440px] mx-auto px-5 md:px-12 py-10 md:py-16">
+    {% if not query %}
+      <div class="py-20 text-center text-neutral-400 text-[15px]">Type something in the search box to get started.</div>
+    {% elseif results %}
+      <div class="text-[13px] text-neutral-400 mb-6">{{ results|length }} result{{ results|length == 1 ? '' : 's' }}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
+        {% for item in results %}
+          <a
+            href="{{ item.url }}"
+            class="group bg-white border border-neutral-200/80 rounded-2xl overflow-hidden hover:border-[#9F5434]/30 hover:shadow-[0_20px_50px_-20px_rgba(159,84,52,0.12)] transition-all block"
+          >
+            <div class="h-[200px] overflow-hidden relative bg-neutral-100">
+              {% if item.image_url %}
+                <img src="{{ item.image_url }}" alt="{{ item.title }}" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
+              {% else %}
+                <div class="w-full h-full flex items-center justify-center bg-[#FBF3EF]">
+                  <img src="{{ logo_url }}" alt="CFC Media Hub" class="h-12 w-auto opacity-70" />
+                </div>
+              {% endif %}
+              <div class="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-neutral-950/85 backdrop-blur-sm text-white text-[11px] font-semibold">
+                {{ item.kind }}
+              </div>
+            </div>
+            <div class="p-6">
+              <h3 class="tracking-tight mb-3 group-hover:text-[#9F5434] transition-colors" style="font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em;">
+                {{ item.title }}
+              </h3>
+              {% if item.snippet %}
+                <p class="text-neutral-500 text-[13px] leading-relaxed mb-4 line-clamp-3">{{ item.snippet }}</p>
+              {% endif %}
+              <div class="flex items-center gap-1.5 text-[12px] text-[#9F5434] font-semibold">
+                View
+                {% include 'cfc_media_hub:icon' with { name: 'arrow-right', size: 'w-3.5 h-3.5', class: 'group-hover:translate-x-0.5 transition-transform' } only %}
+              </div>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="py-20 text-center text-neutral-400 text-[15px]">No results for &ldquo;{{ query }}&rdquo;.</div>
+    {% endif %}
+  </div>
+
+</div>

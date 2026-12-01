@@ -1,0 +1,23 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Search results
+status: stable
+description: Public site search page — results across News, Production and Space content, each shown as an image/title/snippet card linking to its page.
+props:
+  type: object
+  properties:
+    query:
+      type: string
+      description: The search text typed by the visitor.
+    results:
+      type: array
+      description: Array of {id, kind, title, snippet, image_url, url} from Drupal\cfc_content\ContentRepository::search().
+    logo_url:
+      type: string
+      description: Site logo, shown on a result card that has no image of its own.
+    home_url:
+      type: string
+  required:
+    - query
+    - results
+    - logo_url
+    - home_url

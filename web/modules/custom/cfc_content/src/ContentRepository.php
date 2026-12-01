@@ -2,6 +2,7 @@
 
 namespace Drupal\cfc_content;
 
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Url;
 use Drupal\file\FileInterface;
@@ -115,6 +116,73 @@ class ContentRepository {
       return NULL;
     }
     return $this->mapNewsItem($node);
+  }
+
+  /**
+   * Searches News items, Productions and Spaces by title/body, returning a
+   * flat list of {id, kind, title, snippet, image_url, url} — image_url is
+   * NULL when the matched content has none, so the caller can fall back to
+   * the site logo instead of leaving a card empty.
+   */
+  public function search(string $keywords): array {
+    $keywords = trim($keywords);
+    if ($keywords === '') {
+      return [];
+    }
+
+    $storage = $this->entityTypeManager->getStorage('node');
+    return array_merge(
+      $this->searchBundle($storage, $keywords, 'news_item', 'News', ['field_summary'], 'field_image', static fn($id) => Url::fromRoute('cfc_pages.news_detail', ['node' => $id])->toString()),
+      $this->searchBundle($storage, $keywords, 'production', 'Production', ['field_description'], 'field_image', static fn($id) => Url::fromRoute('cfc_pages.production_detail', ['node' => $id])->toString()),
+      $this->searchBundle($storage, $keywords, 'space', 'Space', ['field_summary', 'field_description'], 'field_hero_image', static fn($id) => Url::fromRoute('cfc_pages.spaces')->toString()),
+    );
+  }
+
+  /**
+   * Matches published nodes of one bundle by title or the given body
+   * field(s), mapped to the unified search result shape.
+   */
+  protected function searchBundle(EntityStorageInterface $storage, string $keywords, string $bundle, string $kind, array $body_fields, string $image_field, callable $url_builder): array {
+    $query = $storage->getQuery()
+      ->condition('type', $bundle)
+      ->condition('status', 1)
+      ->accessCheck(TRUE);
+    $group = $query->orConditionGroup()->condition('title', $keywords, 'CONTAINS');
+    foreach ($body_fields as $field) {
+      $group->condition($field, $keywords, 'CONTAINS');
+    }
+    $ids = $query->condition($group)->execute();
+
+    $results = [];
+    foreach ($storage->loadMultiple($ids) as $node) {
+      $results[] = [
+        'id' => (int) $node->id(),
+        'kind' => $kind,
+        'title' => $node->label(),
+        'snippet' => $this->searchSnippet($node, $body_fields),
+        'image_url' => $this->fieldImageUrl($node, $image_field),
+        'url' => $url_builder($node->id()),
+      ];
+    }
+    return $results;
+  }
+
+  /**
+   * Returns the first non-empty body field's text, stripped of HTML and
+   * truncated, for a search result card.
+   */
+  protected function searchSnippet(NodeInterface $node, array $body_fields): string {
+    foreach ($body_fields as $field) {
+      if ($node->get($field)->isEmpty()) {
+        continue;
+      }
+      $plain = trim(strip_tags((string) $node->get($field)->value));
+      if ($plain === '') {
+        continue;
+      }
+      return mb_strlen($plain) > 160 ? mb_substr($plain, 0, 160) . '…' : $plain;
+    }
+    return '';
   }
 
   /**

@@ -25,13 +25,13 @@
         >
           {% include 'cfc_media_hub:icon' with { name: 'search', size: 'w-4 h-4' } only %}
         </button>
-        <form x-show="open" x-cloak method="get" action="{{ insights_url }}" class="absolute right-0 top-full mt-2 w-64 bg-white border border-neutral-200 rounded-xl shadow-lg p-2 z-50">
+        <form x-show="open" x-cloak method="get" action="{{ search_url }}" class="absolute right-0 top-full mt-2 w-64 bg-white border border-neutral-200 rounded-xl shadow-lg p-2 z-50">
           <input
             type="text"
             name="q"
             x-ref="navSearchInput"
             x-model="query"
-            placeholder="Search insights &amp; reports…"
+            placeholder="Search the site…"
             autocomplete="off"
             class="w-full border border-neutral-200 rounded-lg px-3 py-2 text-[13px] text-neutral-900 focus:outline-none focus:border-[#9F5434] transition-colors"
           />

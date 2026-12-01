@@ -70,6 +70,14 @@ cfc_pages.insights:
   requirements:
     _user_is_logged_in: 'TRUE'
 
+cfc_pages.search:
+  path: '/search'
+  defaults:
+    _controller: '\Drupal\cfc_pages\Controller\SearchController::build'
+    _title: 'Search'
+  requirements:
+    _access: 'TRUE'
+
 cfc_pages.account:
   path: '/account'
   defaults:
