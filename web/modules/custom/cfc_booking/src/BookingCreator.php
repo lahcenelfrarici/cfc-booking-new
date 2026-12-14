@@ -17,6 +17,7 @@ class BookingCreator {
   public function __construct(
     protected ContentRepository $contentRepository,
     protected EntityTypeManagerInterface $entityTypeManager,
+    protected ReferenceGenerator $referenceGenerator,
   ) {}
 
   /**
@@ -48,7 +49,7 @@ class BookingCreator {
    */
   public function create(array $spaceData, int $uid, string $date, string $time, string $duration): NodeInterface {
     $is_paid = $spaceData['hourly_rate'] > 0;
-    $reference = 'RES-' . date('Y') . '-' . random_int(1000, 9999);
+    $reference = $this->referenceGenerator->next();
     $amount = $is_paid ? $spaceData['hourly_rate'] * AvailabilityChecker::DURATION_HOURS[$duration] : NULL;
 
     $booking = $this->entityTypeManager->getStorage('node')->create([

@@ -38,7 +38,7 @@ function cfc_booking_views_pre_render(ViewExecutable $view): void {
  * Implements hook_node_presave().
  *
  * Auto-generates field_reference for a booking if it was left empty —
- * same "RES-YYYY-NNNN" format BookingCreator::create() uses for the public
+ * same sequential "RES-YYYY-NNNN" BookingCreator::create() uses for the public
  * flow — so an admin typing a custom reference still can, but doesn't have
  * to.
  */
@@ -47,7 +47,7 @@ function cfc_booking_node_presave(NodeInterface $node): void {
     return;
   }
   if ($node->get('field_reference')->value === NULL || $node->get('field_reference')->value === '') {
-    $node->set('field_reference', 'RES-' . date('Y') . '-' . random_int(1000, 9999));
+    $node->set('field_reference', \Drupal::service('cfc_booking.reference_generator')->next());
   }
 }
 

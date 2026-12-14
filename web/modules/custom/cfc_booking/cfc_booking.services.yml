@@ -4,4 +4,7 @@ services:
     arguments: ['@entity_type.manager']
   cfc_booking.creator:
     class: Drupal\cfc_booking\BookingCreator
-    arguments: ['@cfc_content.repository', '@entity_type.manager']
+    arguments: ['@cfc_content.repository', '@entity_type.manager', '@cfc_booking.reference_generator']
+  cfc_booking.reference_generator:
+    class: Drupal\cfc_booking\ReferenceGenerator
+    arguments: ['@lock', '@keyvalue', '@entity_type.manager']
