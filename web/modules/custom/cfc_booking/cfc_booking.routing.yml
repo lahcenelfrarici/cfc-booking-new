@@ -68,3 +68,27 @@ cfc_booking.confirmation:
     parameters:
       node:
         type: entity:node
+
+cfc_booking.check_in:
+  path: '/admin/content/bookings/{node}/check-in'
+  defaults:
+    _controller: '\Drupal\cfc_booking\Controller\CheckInController::checkIn'
+  requirements:
+    _permission: 'access content overview'
+    _csrf_token: 'TRUE'
+  options:
+    parameters:
+      node:
+        type: entity:node
+
+cfc_booking.check_in_undo:
+  path: '/admin/content/bookings/{node}/check-in/undo'
+  defaults:
+    _controller: '\Drupal\cfc_booking\Controller\CheckInController::undo'
+  requirements:
+    _permission: 'access content overview'
+    _csrf_token: 'TRUE'
+  options:
+    parameters:
+      node:
+        type: entity:node

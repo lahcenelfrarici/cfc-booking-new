@@ -339,7 +339,13 @@ function _cfc_booking_field_definitions(): array {
       'label' => 'Reference',
       'settings' => ['max_length' => 32],
       'cardinality' => 1,
-      'description' => 'Auto-generated on save, e.g. "RES-2026-4821".',
+      'description' => 'Auto-generated on save, sequential per year, e.g. "RES-2026-0042".',
+    ],
+    'field_checked_in_at' => [
+      'type' => 'timestamp',
+      'label' => 'Arrived at',
+      'cardinality' => 1,
+      'description' => 'When the visitor showed up, set by the reception with "Mark as arrived" in the Bookings list. Empty = not arrived (yet).',
     ],
     'field_price' => [
       'type' => 'string',
@@ -508,6 +514,27 @@ function cfc_booking_update_11010(): void {
  * CSV" header link, same re-apply pattern as update_11009.
  */
 function cfc_booking_update_11011(): void {
+  $view = \Drupal::entityTypeManager()->getStorage('view')->load('cfc_bookings');
+  if (!$view) {
+    return;
+  }
+  $module_path = \Drupal::service('extension.list.module')->getPath('cfc_booking');
+  $data = \Drupal\Component\Serialization\Yaml::decode(
+    file_get_contents($module_path . '/config/install/views.view.cfc_bookings.yml')
+  );
+  $view->set('display', $data['display']);
+  $view->save();
+}
+
+/**
+ * Check-in at reception: adds field_checked_in_at to bookings, then
+ * re-applies the cfc_bookings view from config/install, which adds the
+ * "Reservation no." filter (last 4 digits) and the "Arrival" column.
+ */
+function cfc_booking_update_11012(): void {
+  $definitions = _cfc_booking_field_definitions();
+  _cfc_booking_create_fields(['field_checked_in_at' => $definitions['field_checked_in_at']]);
+
   $view = \Drupal::entityTypeManager()->getStorage('view')->load('cfc_bookings');
   if (!$view) {
     return;

@@ -104,6 +104,16 @@ display:
           alter:
             alter_text: false
           type: list_default
+        cfc_booking_check_in:
+          id: cfc_booking_check_in
+          table: node_field_data
+          field: cfc_booking_check_in
+          relationship: none
+          plugin_id: cfc_booking_check_in
+          label: Arrival
+          exclude: false
+          alter:
+            alter_text: false
         field_payment_status:
           id: field_payment_status
           table: node__field_payment_status
@@ -265,6 +275,28 @@ display:
             booking: booking
           group: 1
           exposed: false
+        field_reference_value:
+          id: field_reference_value
+          table: node__field_reference
+          field: field_reference_value
+          relationship: none
+          entity_type: node
+          entity_field: field_reference
+          plugin_id: string
+          operator: ends
+          value: ''
+          group: 1
+          exposed: true
+          expose:
+            operator_id: field_reference_value_op
+            label: 'Reservation no.'
+            description: 'Last 4 digits, e.g. 0042'
+            use_operator: false
+            operator: field_reference_value_op
+            identifier: ref
+            required: false
+            remember: false
+            multiple: false
         field_status_value:
           id: field_status_value
           table: node__field_status
@@ -396,6 +428,7 @@ display:
             field_time_slot: field_time_slot
             field_duration: field_duration
             field_status: field_status
+            cfc_booking_check_in: cfc_booking_check_in
             field_payment_status: field_payment_status
             field_amount: field_amount
             field_currency: field_currency
@@ -441,6 +474,13 @@ display:
               empty_column: false
               responsive: ''
             field_status:
+              sortable: false
+              default_sort_order: asc
+              align: ''
+              separator: ''
+              empty_column: false
+              responsive: ''
+            cfc_booking_check_in:
               sortable: false
               default_sort_order: asc
               align: ''

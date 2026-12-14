@@ -21,6 +21,20 @@ use Drupal\node\NodeInterface;
 use Drupal\views\ViewExecutable;
 
 /**
+ * Implements hook_views_data_alter().
+ *
+ * Declares the "Arrival" column (Mark as arrived / Arrived at HH:MM) used
+ * by the Bookings admin list — see CheckInField.
+ */
+function cfc_booking_views_data_alter(array &$data): void {
+  $data['node_field_data']['cfc_booking_check_in'] = [
+    'title' => t('Booking arrival (check-in)'),
+    'help' => t('"Mark as arrived" button, or the arrival time once recorded.'),
+    'field' => ['id' => 'cfc_booking_check_in'],
+  ];
+}
+
+/**
  * Implements hook_views_pre_render().
  *
  * Attaches the small JS that rewrites the "Export to Excel" header link's
