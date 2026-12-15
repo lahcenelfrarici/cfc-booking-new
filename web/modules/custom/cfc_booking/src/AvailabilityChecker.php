@@ -8,9 +8,10 @@ use Drupal\node\NodeInterface;
 /**
  * Checks whether a Space is free for a given date/time/duration.
  *
- * MVP rule: a Space with field_concurrent_capacity = 0 (Desk) has no
- * capacity limit — always free. Any other Space (Meeting Room, Studio) is
- * single-occupancy: any overlapping non-cancelled booking blocks the slot.
+ * field_concurrent_capacity is how many bookings a Space can hold at the
+ * same moment: Desk = 19 (19 physical desks), Meeting Room / Studio = 1.
+ * A slot is free while fewer than that many non-cancelled bookings overlap
+ * it at every moment of the requested range. 0 = no limit at all.
  */
 class AvailabilityChecker {
 
@@ -69,17 +70,12 @@ class AvailabilityChecker {
       }
     }
 
-    if ((int) $space->get('field_concurrent_capacity')->value === 0) {
+    $capacity = $this->capacity($space);
+    if ($capacity === 0) {
       return TRUE;
     }
 
-    foreach ($this->bookedRanges($space, $date, $excludeBookingId) as [$existingStart, $existingEnd]) {
-      if ($newStart < $existingEnd && $existingStart < $newEnd) {
-        return FALSE;
-      }
-    }
-
-    return TRUE;
+    return $this->hasRoom($this->bookedRanges($space, $date, $excludeBookingId), $newStart, $newEnd, $capacity);
   }
 
   /**
@@ -95,11 +91,12 @@ class AvailabilityChecker {
    *   [date => [timeSlot => [duration => bool free]]]
    */
   public function buildMatrix(NodeInterface $space, array $dates, array $timeSlots, array $durations, ?int $excludeBookingId = NULL): array {
-    $unlimited = (int) $space->get('field_concurrent_capacity')->value === 0;
+    $capacity = $this->capacity($space);
 
     $matrix = [];
     foreach ($dates as $date) {
-      $ranges = array_merge($this->closedRanges($space, $date), $unlimited ? [] : $this->bookedRanges($space, $date, $excludeBookingId));
+      $closed = $this->closedRanges($space, $date);
+      $booked = $capacity === 0 ? [] : $this->bookedRanges($space, $date, $excludeBookingId);
       $matrix[$date] = [];
       foreach ($timeSlots as $slot) {
         $matrix[$date][$slot] = [];
@@ -113,14 +110,8 @@ class AvailabilityChecker {
             $matrix[$date][$slot][$duration] = FALSE;
             continue;
           }
-          $free = TRUE;
-          foreach ($ranges as [$existingStart, $existingEnd]) {
-            if ($start < $existingEnd && $existingStart < $end) {
-              $free = FALSE;
-              break;
-            }
-          }
-          $matrix[$date][$slot][$duration] = $free;
+          $matrix[$date][$slot][$duration] = !$this->overlapsAny($closed, $start, $end)
+            && ($capacity === 0 || $this->hasRoom($booked, $start, $end, $capacity));
         }
       }
     }
@@ -136,14 +127,15 @@ class AvailabilityChecker {
    * @return array{date: string, time: string}|null
    */
   public function findNextAvailable(NodeInterface $space, string $duration, int $daysAhead = 14): ?array {
-    $unlimited = (int) $space->get('field_concurrent_capacity')->value === 0;
+    $capacity = $this->capacity($space);
     $now = new \DateTime('now');
     $today = (clone $now)->setTime(0, 0);
 
     for ($i = 0; $i < $daysAhead; $i++) {
       $date = (clone $today)->modify("+$i days");
       $iso = $date->format('Y-m-d');
-      $ranges = array_merge($this->closedRanges($space, $iso), $unlimited ? [] : $this->bookedRanges($space, $iso));
+      $closed = $this->closedRanges($space, $iso);
+      $booked = $capacity === 0 ? [] : $this->bookedRanges($space, $iso);
 
       foreach (self::TIME_SLOTS as $slot) {
         if (!$this->isDurationAllowedForSlot($slot, $duration)) {
@@ -153,19 +145,112 @@ class AvailabilityChecker {
         if ($end > self::CLOSING_MINUTES || $this->isPastToday($iso, $start)) {
           continue;
         }
-        $free = TRUE;
-        foreach ($ranges as [$existingStart, $existingEnd]) {
-          if ($start < $existingEnd && $existingStart < $end) {
-            $free = FALSE;
-            break;
-          }
-        }
-        if ($free) {
+        if (!$this->overlapsAny($closed, $start, $end)
+          && ($capacity === 0 || $this->hasRoom($booked, $start, $end, $capacity))) {
           return ['date' => $iso, 'time' => $slot];
         }
       }
     }
     return NULL;
+  }
+
+  /**
+   * Hour-by-hour occupancy of a space on one date, 09:00 to 17:00 (each row
+   * covers [hour, hour+1)). Used by the Desk occupancy admin page and by the
+   * booking calendar's "X desks left" / "Full" labels.
+   *
+   * Bookings always start and end on the hour, so the number running at the
+   * start of an hour is the number running for the whole hour.
+   *
+   * @return array<string, array{booked: int, free: int|null, closed: bool}>
+   *   Keyed by "HH:00". free is NULL for a space with no limit (capacity 0).
+   */
+  public function hourlyOccupancy(NodeInterface $space, string $date, ?int $excludeBookingId = NULL): array {
+    $capacity = $this->capacity($space);
+    $closed = $this->closedRanges($space, $date);
+    $booked = $this->bookedRanges($space, $date, $excludeBookingId);
+
+    $hours = [];
+    for ($start = 9 * 60; $start < self::CLOSING_MINUTES; $start += 60) {
+      $running = 0;
+      foreach ($booked as [$bookedStart, $bookedEnd]) {
+        if ($bookedStart <= $start && $start < $bookedEnd) {
+          $running++;
+        }
+      }
+      $hours[sprintf('%02d:00', intdiv($start, 60))] = [
+        'booked' => $running,
+        'free' => $capacity === 0 ? NULL : max(0, $capacity - $running),
+        'closed' => $this->overlapsAny($closed, $start, $start + 60),
+      ];
+    }
+    return $hours;
+  }
+
+  /**
+   * TRUE if the request is refused only because every unit of a
+   * multi-unit space (Desk) is already taken — lets callers say "all desks
+   * are booked" instead of a generic "not available".
+   */
+  public function isFull(NodeInterface $space, string $date, string $timeSlot, string $duration, ?int $excludeBookingId = NULL): bool {
+    $capacity = $this->capacity($space);
+    if ($capacity <= 1) {
+      return FALSE;
+    }
+    [$start, $end] = $this->toRange($timeSlot, $duration);
+    return !$this->hasRoom($this->bookedRanges($space, $date, $excludeBookingId), $start, $end, $capacity);
+  }
+
+  /**
+   * How many bookings the space holds at the same moment (0 = no limit).
+   */
+  public function capacity(NodeInterface $space): int {
+    return max(0, (int) $space->get('field_concurrent_capacity')->value);
+  }
+
+  /**
+   * TRUE if any of $ranges overlaps [$start, $end).
+   */
+  protected function overlapsAny(array $ranges, int $start, int $end): bool {
+    foreach ($ranges as [$rangeStart, $rangeEnd]) {
+      if ($start < $rangeEnd && $rangeStart < $end) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * TRUE if fewer than $capacity bookings are running at every moment of
+   * [$start, $end).
+   *
+   * Counts bookings moment by moment rather than simply counting every
+   * booking that overlaps the range: 10 bookings 09:00-11:00 plus 10
+   * bookings 11:00-13:00 overlap a 09:00-13:00 request 20 times, yet never
+   * more than 10 desks are taken at once. The busiest moment is always
+   * either the start of the range or the start of a booking inside it, so
+   * only those points need checking. With $capacity = 1 this is exactly the
+   * old "any overlap blocks" rule.
+   */
+  protected function hasRoom(array $booked, int $start, int $end, int $capacity): bool {
+    $points = [$start];
+    foreach ($booked as [$bookedStart]) {
+      if ($bookedStart > $start && $bookedStart < $end) {
+        $points[] = $bookedStart;
+      }
+    }
+    foreach ($points as $point) {
+      $running = 0;
+      foreach ($booked as [$bookedStart, $bookedEnd]) {
+        if ($bookedStart <= $point && $point < $bookedEnd) {
+          $running++;
+        }
+      }
+      if ($running >= $capacity) {
+        return FALSE;
+      }
+    }
+    return TRUE;
   }
 
   /**
@@ -266,7 +351,9 @@ class AvailabilityChecker {
   protected function toRange(string $timeSlot, string $duration): array {
     [$hours, $minutes] = array_map('intval', explode(':', $timeSlot) + [0, 0]);
     $start = $hours * 60 + $minutes;
-    $end = $start + (self::DURATION_HOURS[$duration] ?? 1) * 60;
+    // A full day holds its place until closing (18:00), as it is shown
+    // everywhere, not just 8h after it starts.
+    $end = $duration === 'Full day (8h)' ? self::CLOSING_MINUTES : $start + (self::DURATION_HOURS[$duration] ?? 1) * 60;
     return [$start, $end];
   }
 

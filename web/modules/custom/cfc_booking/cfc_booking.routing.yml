@@ -92,3 +92,11 @@ cfc_booking.check_in_undo:
     parameters:
       node:
         type: entity:node
+
+cfc_booking.desk_occupancy:
+  path: '/admin/content/bookings/desks'
+  defaults:
+    _controller: '\Drupal\cfc_booking\Controller\DeskOccupancyController::build'
+    _title: 'Desk occupancy'
+  requirements:
+    _permission: 'access content overview'

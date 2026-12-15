@@ -38,6 +38,7 @@ class BookingStatsController extends ControllerBase {
       $spaces[$space_node->id()] = [
         'title' => $space_node->label(),
         'unlimited' => (int) $space_node->get('field_concurrent_capacity')->value === 0,
+        'capacity' => max(1, (int) $space_node->get('field_concurrent_capacity')->value),
         'bookings' => 0,
         'hours' => 0.0,
         'revenue' => 0.0,
@@ -161,7 +162,7 @@ class BookingStatsController extends ControllerBase {
     foreach ($spaces as $space) {
       $occupancy = $space['unlimited']
         ? $this->t('N/A (unlimited)')
-        : round(($space['hours'] / max($available_hours_this_month, 1)) * 100, 1) . '%';
+        : round(($space['hours'] / max($available_hours_this_month * $space['capacity'], 1)) * 100, 1) . '%';
 
       $html .= '<tr>'
         . '<td>' . Html::escape($space['title']) . '</td>'

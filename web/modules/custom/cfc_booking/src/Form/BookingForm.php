@@ -339,9 +339,21 @@ class BookingForm extends FormBase {
 
     $days = $this->next14Days($initial_date);
     $matrix = [];
+    // Desks left per date and hour, only for a space with several units
+    // (Desk): drives the "X left" / "Full" labels in the calendar.
+    $remaining = [];
+    $capacity = 0;
     if ($space_data) {
       $space_node = $this->cfcEntityTypeManager->getStorage('node')->load($space_data['nid']);
       $matrix = $this->availabilityChecker->buildMatrix($space_node, array_column($days, 'iso'), AvailabilityChecker::TIME_SLOTS, $durations, $exclude_booking_id);
+      $capacity = $this->availabilityChecker->capacity($space_node);
+      if ($capacity > 1) {
+        foreach (array_column($days, 'iso') as $iso) {
+          foreach ($this->availabilityChecker->hourlyOccupancy($space_node, $iso, $exclude_booking_id) as $hour => $row) {
+            $remaining[$iso][$hour] = $row['closed'] ? NULL : $row['free'];
+          }
+        }
+      }
     }
 
     $wrapper['picker'] = [
@@ -354,6 +366,8 @@ class BookingForm extends FormBase {
         'durations' => $durations,
         'durations_json' => Json::encode($durations),
         'matrix' => Json::encode($matrix),
+        'remaining_json' => Json::encode((object) $remaining),
+        'capacity' => $capacity,
         'duration_hours_json' => Json::encode(AvailabilityChecker::DURATION_HOURS),
         'phantom_slots' => AvailabilityChecker::PHANTOM_TIME_SLOTS,
         'default_duration' => $default_duration,
@@ -447,9 +461,15 @@ class BookingForm extends FormBase {
 
     $space_node = $this->cfcEntityTypeManager->getStorage('node')->load($space_data['nid']);
     $exclude_booking_id = $form_state->getValue('edit_booking_id');
-    if (!$this->availabilityChecker->isFree($space_node, $date, $time_slot, $duration, $exclude_booking_id ? (int) $exclude_booking_id : NULL)) {
+    $exclude = $exclude_booking_id ? (int) $exclude_booking_id : NULL;
+    if (!$this->availabilityChecker->isFree($space_node, $date, $time_slot, $duration, $exclude)) {
       $lock->release($lock_name);
-      $form_state->setErrorByName('time_slot', $this->t('This slot is no longer available for @space. Please choose another time.', ['@space' => $space_data['title']]));
+      if ($this->availabilityChecker->isFull($space_node, $date, $time_slot, $duration, $exclude)) {
+        $form_state->setErrorByName('time_slot', $this->t('All @count desks are already booked for this time. Please choose another time or another day.', ['@count' => $this->availabilityChecker->capacity($space_node)]));
+      }
+      else {
+        $form_state->setErrorByName('time_slot', $this->t('This slot is no longer available for @space. Please choose another time.', ['@space' => $space_data['title']]));
+      }
     }
   }
 

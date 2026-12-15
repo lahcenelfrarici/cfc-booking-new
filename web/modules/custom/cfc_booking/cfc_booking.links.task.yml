@@ -3,3 +3,8 @@ cfc_booking.admin_stats_tab:
   title: 'Statistics'
   base_route: system.admin_content
   weight: 1
+cfc_booking.desk_occupancy_tab:
+  route_name: cfc_booking.desk_occupancy
+  title: 'Desk occupancy'
+  base_route: system.admin_content
+  weight: 2

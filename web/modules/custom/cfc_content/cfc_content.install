@@ -832,3 +832,15 @@ function cfc_content_update_11010(): void {
     $node->save();
   }
 }
+
+/**
+ * The Media Hub has 19 desks: Desk now holds up to 19 bookings at the same
+ * moment (it was 1). Meeting Room and Studio stay at 1.
+ */
+function cfc_content_update_11011(): void {
+  $storage = \Drupal::entityTypeManager()->getStorage('node');
+  foreach ($storage->loadByProperties(['type' => 'space', 'field_machine_key' => 'desk']) as $node) {
+    $node->set('field_concurrent_capacity', 19);
+    $node->save();
+  }
+}

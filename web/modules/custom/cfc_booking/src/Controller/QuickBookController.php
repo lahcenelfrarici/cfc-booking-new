@@ -83,7 +83,9 @@ class QuickBookController extends ControllerBase {
     $space_node = $this->cfcEntityTypeManager->getStorage('node')->load($space_data['nid']);
     if (!$this->availabilityChecker->isFree($space_node, $date, $time, $duration)) {
       $lock->release($lock_name);
-      $this->messenger()->addStatus($this->t('That slot was just taken — please choose another.'));
+      $this->messenger()->addStatus($this->availabilityChecker->isFull($space_node, $date, $time, $duration)
+        ? $this->t('All @count desks are already booked for this time. Please choose another time or another day.', ['@count' => $this->availabilityChecker->capacity($space_node)])
+        : $this->t('That slot was just taken — please choose another.'));
       return new RedirectResponse($fallback_url);
     }
 

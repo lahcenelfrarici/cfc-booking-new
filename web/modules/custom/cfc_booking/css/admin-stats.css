@@ -70,3 +70,58 @@
 .cfc-stats-table tbody tr:last-child td {
   border-bottom: none;
 }
+
+/* Desk occupancy page (DeskOccupancyController). */
+
+.cfc-occ-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 2rem 0 0.75rem;
+}
+
+.cfc-stats-table tr.is-selected td {
+  background: #fdf6f2;
+}
+
+.cfc-occ-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.cfc-occ-nav input[type="date"] {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #d4d4d4;
+  border-radius: 0.375rem;
+}
+
+.cfc-occ-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cfc-occ-badge.is-free { background: #ecfdf5; color: #047857; }
+.cfc-occ-badge.is-partial { background: #fffbeb; color: #b45309; }
+.cfc-occ-badge.is-full { background: #fef2f2; color: #b91c1c; }
+.cfc-occ-badge.is-closed { background: #f5f5f5; color: #525252; }
+
+.cfc-occ-barcol {
+  width: 40%;
+}
+
+.cfc-occ-bar {
+  height: 10px;
+  background: #f0f0f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.cfc-occ-fill { height: 100%; }
+.cfc-occ-fill.is-free { background: #34d399; }
+.cfc-occ-fill.is-partial { background: #f59e0b; }
+.cfc-occ-fill.is-full { background: #ef4444; }

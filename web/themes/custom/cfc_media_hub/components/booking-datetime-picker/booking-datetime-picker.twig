@@ -2,10 +2,49 @@
   data-matrix='{{ matrix|raw }}'
   data-durations='{{ durations_json|raw }}'
   data-duration-hours='{{ duration_hours_json|raw }}'
+  data-remaining='{{ remaining_json|default('{}')|raw }}'
   x-data="{
     matrix: {},
     durations: [],
     durationHours: {},
+    // Units left per date and hour, only for a space with several units
+    // (Desk, 19). Empty for Meeting Room / Studio, so no labels show there.
+    remaining: {},
+    capacity: {{ capacity|default(0) }},
+    fullDayNotice: '',
+    left(iso, slot) {
+      const day = this.remaining[iso];
+      return day && slot in day ? day[slot] : null;
+    },
+    dayFull(iso) {
+      // Not bookable, and the reason is that every desk is taken at some
+      // point that day (not a closure or a day already over).
+      if (this.capacity <= 1 || this.dayAvailable(iso)) return false;
+      return Object.values(this.remaining[iso] || {}).some((n) => n === 0);
+    },
+    slotFull(slot) {
+      return this.capacity > 1 && this.left(this.selectedDate, slot) === 0;
+    },
+    fullRanges() {
+      // Consecutive full hours of the selected date merged into
+      // 'HH:00 to HH:00' ranges for the 'all desks are booked' message.
+      const day = this.remaining[this.selectedDate] || {};
+      const ranges = [];
+      let start = null;
+      let end = null;
+      for (const hour of Object.keys(day).sort()) {
+        const next = String(Number(hour.slice(0, 2)) + 1).padStart(2, '0') + ':00';
+        if (day[hour] === 0) {
+          if (start === null) start = hour;
+          end = next;
+        } else if (start !== null) {
+          ranges.push(start + ' to ' + end);
+          start = null;
+        }
+      }
+      if (start !== null) ranges.push(start + ' to ' + end);
+      return ranges;
+    },
     selectedDuration: '{{ initial_duration|default(default_duration) }}',
     selectedDate: '{{ initial_date|default('') }}',
     selectedTime: '{{ initial_time|default('') }}',
@@ -47,8 +86,13 @@
       const em = total % 60;
       return String(eh).padStart(2, '0') + ':' + String(em).padStart(2, '0');
     },
-    pickDate(iso) {
+    pickDate(iso, label) {
+      if (this.dayFull(iso)) {
+        this.fullDayNotice = label;
+        return;
+      }
       if (!this.dayAvailable(iso)) return;
+      this.fullDayNotice = '';
       this.selectedDate = iso;
       document.getElementById('{{ date_field_id }}').value = iso;
     },
@@ -70,7 +114,7 @@
       document.getElementById('{{ duration_field_id }}').value = d;
     },
   }"
-  x-init="matrix = JSON.parse($el.dataset.matrix); durations = JSON.parse($el.dataset.durations); durationHours = JSON.parse($el.dataset.durationHours);"
+  x-init="matrix = JSON.parse($el.dataset.matrix); durations = JSON.parse($el.dataset.durations); durationHours = JSON.parse($el.dataset.durationHours); remaining = JSON.parse($el.dataset.remaining);"
 >
   {% if not has_space %}
     <p class="text-neutral-500 text-[14px] bg-neutral-50 border border-neutral-100 rounded-2xl px-5 py-4">
@@ -82,10 +126,11 @@
       {% for d in days %}
         <button
           type="button"
-          x-on:click="pickDate('{{ d.iso }}')"
-          x-bind:disabled="!dayAvailable('{{ d.iso }}')"
+          x-on:click="pickDate('{{ d.iso }}', '{{ d.weekday }} {{ d.day }} {{ d.month }}')"
+          x-bind:disabled="!dayAvailable('{{ d.iso }}') && !dayFull('{{ d.iso }}')"
           x-bind:class="{
-            'opacity-30 cursor-not-allowed border-neutral-100 bg-neutral-50': !dayAvailable('{{ d.iso }}'),
+            'opacity-30 cursor-not-allowed border-neutral-100 bg-neutral-50': !dayAvailable('{{ d.iso }}') && !dayFull('{{ d.iso }}'),
+            'cursor-not-allowed border-red-200 bg-red-50': dayFull('{{ d.iso }}'),
             'bg-[#9F5434] border-[#9F5434] text-white shadow-[0_8px_20px_-8px_rgba(159,84,52,0.4)]': selectedDate === '{{ d.iso }}',
             'border-neutral-200 bg-white hover:border-neutral-300': dayAvailable('{{ d.iso }}') && selectedDate !== '{{ d.iso }}',
           }"
@@ -99,6 +144,7 @@
             x-show="dayAvailable('{{ d.iso }}')"
             x-bind:class="selectedDate === '{{ d.iso }}' ? 'bg-white/60' : 'bg-emerald-400'"
           ></div>
+          <div x-show="dayFull('{{ d.iso }}')" x-cloak class="text-[10px] font-semibold uppercase text-red-600 mt-1">Full</div>
         </button>
       {% endfor %}
     </div>
@@ -106,6 +152,12 @@
     <div class="mt-6 flex items-center gap-5 text-[12px] text-neutral-400">
       <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> Available</span>
       <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-neutral-200 inline-block"></span> Unavailable</span>
+      <span x-show="capacity > 1" x-cloak class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-400 inline-block"></span> <span x-text="'Full (all ' + capacity + ' desks booked)'"></span></span>
+    </div>
+
+    <div x-show="fullDayNotice" x-cloak role="alert" class="mt-5 p-4 bg-red-50 border border-red-200 rounded-2xl text-[14px] text-red-700">
+      <strong>All <span x-text="capacity"></span> desks are booked on <span x-text="fullDayNotice"></span>.</strong>
+      Please choose another day.
     </div>
 
     {% if not hide_time_duration %}
@@ -118,13 +170,21 @@
             x-on:click="pickTime('{{ slot }}')"
             x-bind:disabled="!slotAvailable('{{ slot }}')"
             x-bind:class="{
-              'opacity-30 cursor-not-allowed bg-neutral-50 border-neutral-100 text-neutral-400': !slotAvailable('{{ slot }}'),
+              'opacity-30 cursor-not-allowed bg-neutral-50 border-neutral-100 text-neutral-400': !slotAvailable('{{ slot }}') && !slotFull('{{ slot }}'),
+              'cursor-not-allowed bg-red-50 border-red-200 text-neutral-400': slotFull('{{ slot }}'),
               'bg-[#9F5434] border-[#9F5434] text-white shadow-[0_8px_20px_-8px_rgba(159,84,52,0.35)] font-semibold': selectedTime === '{{ slot }}',
               'bg-white border-neutral-200 text-neutral-900 hover:border-[#9F5434]/40 hover:bg-[#9F5434]/5': slotAvailable('{{ slot }}') && selectedTime !== '{{ slot }}',
             }"
             class="py-3 rounded-xl border text-[14px] transition-all"
           >
             {{ slot }}
+            <span
+              x-show="capacity > 1 && left(selectedDate, '{{ slot }}') !== null && (slotAvailable('{{ slot }}') || slotFull('{{ slot }}'))"
+              x-cloak
+              class="block text-[10px] mt-0.5"
+              x-bind:class="slotFull('{{ slot }}') ? 'font-semibold uppercase text-red-600' : (selectedTime === '{{ slot }}' ? 'text-white/80' : 'text-neutral-500')"
+              x-text="slotFull('{{ slot }}') ? 'Full' : left(selectedDate, '{{ slot }}') + ' left'"
+            ></span>
           </button>
         {% endfor %}
         {% for slot in phantom_slots %}
@@ -135,6 +195,11 @@
             {{ slot }}
           </div>
         {% endfor %}
+      </div>
+
+      <div x-show="capacity > 1 && fullRanges().length" x-cloak role="status" class="mt-5 p-4 bg-red-50 border border-red-200 rounded-2xl text-[14px] text-red-700">
+        <strong>All <span x-text="capacity"></span> desks are booked from <span x-text="fullRanges().join(' and from ')"></span>.</strong>
+        Times that would overlap are not available. Please choose another time.
       </div>
 
       <div class="mt-8">

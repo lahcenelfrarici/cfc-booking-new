@@ -42,6 +42,12 @@ props:
     matrix:
       type: string
       description: 'JSON-encoded [date][timeSlot][duration] => bool, ready to embed into an Alpine x-data attribute.'
+    remaining_json:
+      type: string
+      description: 'JSON-encoded {date => {"HH:00" => units left or null when closed}} — only filled for a space with several units (Desk). Drives the "X left" / "Full" labels and the "all desks are booked" message.'
+    capacity:
+      type: integer
+      description: 'How many bookings the space holds at the same moment (Desk = 19, others = 1, 0 = no limit). Labels only show when above 1.'
     duration_hours_json:
       type: string
       description: 'JSON-encoded {duration label => hours}, used client-side to compute and display the end time of the selected slot.'
